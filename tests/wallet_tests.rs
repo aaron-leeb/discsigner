@@ -1,8 +1,4 @@
-use discsigner::wallet::{
-    parse_xpub,
-    serialize_xpub,
-    deserialize_xpub,
-};
+use discsigner::wallet::{deserialize_xpub, parse_xpub, serialize_xpub};
 
 const TEST_XPUB: &str = "xpub661MyMwAqRbcFtXgS5sYJABqqG9YLmC4Q1Rdap9gSE8NqtwybGhePY2gZ29ESFjqJoCu1Rupje8YtGqsefD265TMg7usUDFdp6W1EGMcet8";
 

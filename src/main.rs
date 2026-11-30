@@ -1,9 +1,12 @@
 use bitcoin::Network;
-use discsigner::wallet;
+use bitcoin::bip32::Xpub;
 use discsigner::audio;
+use discsigner::protocol::{Packet, PayloadType};
+use discsigner::wallet;
 use std::env;
+use std::str::FromStr;
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let network = Network::Signet;
     let args: Vec<String> = env::args().collect();
 
@@ -16,33 +19,30 @@ fn main() {
             Some(key) => inspect_xpub(key),
             None => eprintln!("Usage: inspect-xpub <key>"),
         },
-        Some("encode") => {
-            match (args.get(2), args.get(3)) {
-                (Some(data), Some(path)) => encode_audio(data, path),
-                _ => eprintln!("Usage: encode <data> <output.wav>"),
-            }
-        }
-        Some("decode") => {
-            match args.get(2) {
-                Some(path) => decode_audio(path),
-                None => eprintln!("Usage: decode <input.wav>"),
-            }
-        }
+        Some("encode") => match (args.get(2), args.get(3)) {
+            (Some(data), Some(path)) => encode_audio(data, path)?,
+            _ => eprintln!("Usage: encode <data> <output.wav>"),
+        },
+        Some("decode") => match args.get(2) {
+            Some(path) => decode_audio(path)?,
+            None => eprintln!("Usage: decode <input.wav>"),
+        },
         Some(command) => {
             eprintln!("Unknown command: {}", command);
             print_help();
         }
     }
+    Ok(())
 }
 
 fn print_help() {
     println!("DiscSigner v0.1.0");
     println!("\nAvailable commands:");
     println!("  help                        Display available commands");
-    println!("  network                     Displaythe current network");
+    println!("  network                     Display the current network");
     println!("  inspect-xpub <key>          Inspect an extended public key");
-    println!("  encode <data> <output.wav>  Encode data into audio");
-    println!("  decode <input.wav>          Decode audio into data");
+    println!("  encode <xpub> <output.wav>  Encode an extended public key into audio");
+    println!("  decode <input.wav>          Decode a DiscSigner audio packet");
 }
 
 fn inspect_xpub(input: &str) {
@@ -59,34 +59,48 @@ fn inspect_xpub(input: &str) {
     }
 }
 
-fn encode_audio(data: &str, path: &str) {
-    let samples = audio::encode(data.as_bytes());
+fn encode_audio(data: &str, path: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let xpub = Xpub::from_str(data)?;
+    let packet = Packet::new(PayloadType::Xpub, xpub.encode().to_vec());
+    let packet_bytes = packet.encode()?;
+    let samples = audio::encode(&packet_bytes);
 
-    match audio::write_wav(path, &samples) {
-        Ok(()) => {
-            println!("Encoded {} bytes", data.len());
-            println!("Generated {} samples", samples.len());
-            println!("Duration: {:.2} seconds",
-                samples.len() as f64 / audio::SAMPLE_RATE as f64
-            );
-            println!("Audio exported to {}", path);
-        }
-        Err(error) => eprintln!("Export failed: {}", error),
-    }
+    audio::write_wav(path, &samples)?;
+
+    println!("Payload size: {} bytes", packet.payload.len());
+    println!("Packet size: {} bytes", packet_bytes.len());
+    println!("Generated {} samples", samples.len());
+
+    println!(
+        "Duration: {:.2} seconds",
+        samples.len() as f64 / audio::SAMPLE_RATE as f64
+    );
+
+    println!("Audio exported to {}", path);
+
+    Ok(())
 }
 
-fn decode_audio(path: &str) {
-    let result = audio::read_wav(path)
-        .map_err(|e| e.to_string())
-        .and_then(|samples| {
-            audio::decode(&samples).map_err(|e| e.to_string())
-        })
-        .and_then(|bytes| {
-            String::from_utf8(bytes).map_err(|e| e.to_string())
-        });
+fn decode_audio(path: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let samples = audio::read_wav(path)?;
+    let packet_bytes = audio::decode(&samples)?;
+    let packet = Packet::decode(&packet_bytes)?;
 
-    match result {
-        Ok(data) => println!("Decoded data: {}", data),
-        Err(error) => eprintln!("Decoding failed: {}", error),
+    println!("Packet size: {} bytes", packet_bytes.len());
+    println!("Protocol version: {}", packet.get_version());
+    println!("Payload type: {:?}", packet.payload_type);
+    println!("Payload size: {} bytes", packet.payload.len());
+    println!("Checksum validation passed");
+
+    match packet.payload_type {
+        PayloadType::Xpub => {
+            let xpub = Xpub::decode(&packet.payload)?;
+            println!("Decoded xpub: {}", xpub);
+        }
+        _ => {
+            return Err("Unsupported payload type".into());
+        }
     }
+
+    Ok(())
 }

@@ -1,4 +1,4 @@
-use discsigner::audio::{encode, decode};
+use discsigner::audio::{decode, encode};
 
 #[test]
 fn test_single_byte_round_trip() {

@@ -9,19 +9,13 @@ const SAMPLES_PER_BIT: usize = SAMPLE_RATE / BIT_RATE;
 const AMPLITUDE: f64 = 16000.0;
 
 pub fn encode(data: &[u8]) -> Vec<i16> {
-    let mut samples = Vec::with_capacity(
-        data.len() * 8 * SAMPLES_PER_BIT
-    );
+    let mut samples = Vec::with_capacity(data.len() * 8 * SAMPLES_PER_BIT);
 
     for &byte in data {
         for i in (0..8).rev() {
             let bit = (byte >> i) & 1;
 
-            let frequency = if bit == 0 {
-                FREQ_ZERO
-            } else {
-                FREQ_ONE
-            };
+            let frequency = if bit == 0 { FREQ_ZERO } else { FREQ_ONE };
 
             for n in 0..SAMPLES_PER_BIT {
                 let t = n as f64 / SAMPLE_RATE as f64;
@@ -41,9 +35,7 @@ pub fn decode(samples: &[i16]) -> Result<Vec<u8>, &'static str> {
         return Err("Invalid number of audio samples");
     }
 
-    let mut bytes = Vec::with_capacity(
-        samples.len() / (SAMPLES_PER_BIT * 8)
-    );
+    let mut bytes = Vec::with_capacity(samples.len() / (SAMPLES_PER_BIT * 8));
 
     for chunk in samples.chunks(SAMPLES_PER_BIT * 8) {
         let mut byte: u8 = 0;
@@ -52,11 +44,7 @@ pub fn decode(samples: &[i16]) -> Result<Vec<u8>, &'static str> {
             let zero_power = detect_power(symbol, FREQ_ZERO);
             let one_power = detect_power(symbol, FREQ_ONE);
 
-            let bit = if one_power > zero_power {
-                1
-            } else {
-                0
-            };
+            let bit = if one_power > zero_power { 1 } else { 0 };
 
             byte = (byte << 1) | bit;
         }
@@ -67,10 +55,7 @@ pub fn decode(samples: &[i16]) -> Result<Vec<u8>, &'static str> {
     Ok(bytes)
 }
 
-pub fn write_wav(
-    path: &str,
-    samples: &[i16],
-) -> Result<(), hound::Error> {
+pub fn write_wav(path: &str, samples: &[i16]) -> Result<(), hound::Error> {
     let spec = hound::WavSpec {
         channels: 1,
         sample_rate: SAMPLE_RATE as u32,
@@ -97,9 +82,7 @@ pub fn read_wav(path: &str) -> Result<Vec<i16>, hound::Error> {
         || spec.bits_per_sample != 16
         || spec.sample_format != hound::SampleFormat::Int
     {
-        return Err(hound::Error::FormatError(
-            "Unsupported audio format",
-        ));
+        return Err(hound::Error::FormatError("Unsupported audio format"));
     }
 
     reader.samples::<i16>().collect()
