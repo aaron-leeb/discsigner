@@ -1,6 +1,8 @@
 # DiscSigner
 
-DiscSigner is an experimental, open-source Rust project exploring audio as a way to store and transfer Bitcoin wallet information. The goal is to encode wallet data onto an audio CD and recover it from the analog output of a conventional CD player. Longer term, the project aims to embed Bitcoin data in music while preserving the listening experience and allowing recovery without the original recording.
+DiscSigner is an experimental, open-source Rust project exploring audio as a way to store and transfer Bitcoin wallet information. 
+
+The goal is to encode wallet data onto an audio CD and recover it from the analog output of a conventional CD player. Longer term, the project aims to embed Bitcoin data in music while preserving the listening experience and allowing recovery without the original recording.
 
 ## Current prototype
 
